@@ -1,18 +1,21 @@
-# To get started with Dependabot version updates, you'll need to specify which
-# package ecosystems to update and where the package manifests are located.
-# Please see the documentation for all configuration options:
-# https://docs.github.com/github/administering-a-repository/configuration-options-for-dependency-updates
+# Dependabot version updates. Docs:
+# https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+#
+# stb is fetched by CMake (FetchContent) rather than being a submodule, and
+# Dependabot can't read CMake. Its updates come from the "Update stb"
+# workflow in .github/workflows/stb-update.yml instead.
 
 version: 2
 updates:
-  # Maintain dependencies for GitHub Actions
+  # GitHub Actions used by the workflows in .github/workflows
   - package-ecosystem: "github-actions"
-    directory: "/" # Location of package manifests
+    directory: "/"
     schedule:
-      interval: "weekly"
- 
-  # Maintain dependencies for Git submodules
+      # First day of January, April, July and October.
+      interval: "quarterly"
+
+  # Git submodules (googletest, spdlog)
   - package-ecosystem: "gitsubmodule"
-    directory: "/" # Location of package manifests
+    directory: "/"
     schedule:
-      interval: "monthly"
+      interval: "quarterly"
