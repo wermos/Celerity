@@ -56,16 +56,19 @@ class ImageWriter {
 
     int writePPM() {
         /**
-        * PPM Format:
+        * Writes a binary PPM. The header is:
         *
-        * P3
+        * @code
+        * P6
         * <width> <height>
         * <max value of color>
+        * @endcode
         *
-        * where "P3" tells the viewer that the colors are in ASCII
-        * <width> tells the viewer how many columns there are in the picture,
-        * <height> tells the viewer how many rows, and
-        * <max value of color> tells the viewer how to normalize the color values
+        * where "P6" tells the viewer that the pixel data is binary (one byte
+        * per channel; "P3" would mean ASCII), the width and height are the
+        * number of columns and rows in the picture, and the max value of
+        * color (255) tells the viewer how to normalize the color values.
+        * The header is followed by width * height RGB triplets, row by row.
         */
 
         std::ofstream m_file(m_ppmFileName, std::ofstream::out | std::ofstream::binary | std::ofstream::trunc);
