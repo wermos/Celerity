@@ -127,7 +127,7 @@ TEST(ColorCombine, PureWhiteMapsTo255) {
 
 TEST(ColorCombine, MutatedStateMatchesReturnedValue) {
     // KNOWN BUG: combine() mutates *this to the *unclamped* gamma-corrected
-    // value but returns a separately clamped copy. renderer.cxx calls
+    // value but returns a separately clamped copy. renderer.cpp calls
     // `pixelColor.combine(spp)` and then uses pixelColor, i.e. the
     // unclamped value, so any radiance > 1 wraps around in the uint8 cast.
     color c(4, 4, 4);
@@ -174,7 +174,7 @@ TEST(ColorRandom, RandomFloatMatchesDocumentedRange) {
 TEST(ColorRandom, RandomColorHasNonNegativeChannels) {
     // KNOWN BUG: color::random() is built from color::randomFloat(), which
     // returns [-1, 1], so roughly half of all random albedos have negative
-    // channels. scene.cxx multiplies two of these for diffuse spheres.
+    // channels. scene.cpp multiplies two of these for diffuse spheres.
     int negative = 0;
     for (int i = 0; i < 1000; ++i) {
         const color c = color::random();
