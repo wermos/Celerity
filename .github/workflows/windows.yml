@@ -2,36 +2,96 @@ name: Windows
 
 on:
   push:
-    branches: main
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch or PR cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  windows_vs2019:
-    runs-on: windows-latest
+  build:
+    # Windows Server 2025 with Visual Studio 2026. Besides VS 2026's own
+    # MSVC toolset (v145) it ships the last VS 2022 toolset (v143, 14.44),
+    # so both of the two latest MSVC versions build on one image.
+    runs-on: windows-2025-vs2026
+    name: ${{ matrix.compiler.name }} (${{ matrix.build-type }})
     strategy:
+      # Keep the other configurations running when one fails, so a single
+      # run shows the state of every compiler.
+      fail-fast: false
       matrix:
-        BUILD_TYPE: [ Release, Debug ]
+        compiler:
+          - { name: MSVC v145 (VS 2026), toolset: v145, msvc: true }
+          - { name: MSVC v143 (VS 2022), toolset: v143, msvc: true }
+          # clang-cl via Visual Studio's ClangCL toolset, using the LLVM
+          # release installed from Chocolatey (the image only has LLVM 20).
+          # Only the latest version: the Linux jobs already cover Clang 22,
+          # and this job is mainly here to catch clang-cl/MSVC-STL issues.
+          - { name: Clang-cl 23, toolset: ClangCL, llvm: 23.1.3, llvm-major: 23 }
+        build-type: [Release, Debug]
 
-    name: Windows (VS 2019) (${{ matrix.BUILD_TYPE }} Build)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-  
+
+      - name: Install LLVM ${{ matrix.compiler.llvm }}
+        if: matrix.compiler.llvm
+        run: |
+          choco install llvm --version=${{ matrix.compiler.llvm }} --allow-downgrade --force -y --no-progress
+          # MSBuild reads these to point the ClangCL toolset at this LLVM
+          # instead of the copy bundled with Visual Studio.
+          "LLVMInstallDir=C:\Program Files\LLVM" >> $env:GITHUB_ENV
+          "LLVMToolsVersion=${{ matrix.compiler.llvm-major }}" >> $env:GITHUB_ENV
+
       - name: Configure CMake
-        # Configure CMake in a 'build' subdirectory. `CMAKE_BUILD_TYPE` is only required if you are using a single-configuration generator such as make.
-        # See https://cmake.org/cmake/help/latest/variable/CMAKE_BUILD_TYPE.html?highlight=cmake_build_type
         run: |
-          cmake -S. -B${{ github.workspace }}/build `
-                -DCMAKE_BUILD_TYPE=${{ matrix.BUILD_TYPE }}
-  
+          cmake -S . -B build `
+                -G "Visual Studio 18 2026" -A x64 `
+                -T ${{ matrix.compiler.toolset }}
+
       - name: Build
-        # Build your program with the given configuration
         run: |
-          cmake --build ${{ github.workspace }}/build `
-                --config ${{ matrix.BUILD_TYPE }} `
-                -- /m:12
-      
-#   - name: Run executable
-#      run: |
-#        cd build/Celerity/${{ matrix.BUILD_TYPE }}
-#        & "./Celerity.exe"
+          cmake --build build `
+                --config ${{ matrix.build-type }} `
+                --parallel
+
+      - name: Run the renderer
+        # Smoke test that the MSVC build actually runs: render the default
+        # scene and check that every image file was written. Release only,
+        # since a Debug render takes far too long on a 4-core runner.
+        if: matrix.compiler.msvc && matrix.build-type == 'Release'
+        working-directory: build/Celerity/Release
+        timeout-minutes: 15
+        run: |
+          ./Celerity.exe
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Celerity.exe exited with code $LASTEXITCODE"
+            exit 1
+          }
+          # main() returns 0 even when writing an image fails, so check the
+          # files themselves.
+          foreach ($image in 'pic.png', 'pic.jpg', 'pic.ppm') {
+            if (-not (Test-Path $image) -or (Get-Item $image).Length -eq 0) {
+              Write-Error "$image was not written"
+              exit 1
+            }
+          }
+
+      - name: Upload the rendered image
+        if: matrix.compiler.msvc && matrix.build-type == 'Release'
+        uses: actions/upload-artifact@v7
+        with:
+          name: render-${{ matrix.compiler.toolset }}
+          path: build/Celerity/Release/pic.png
+
+      - name: Run tests
+        # Several tests describe known bugs (see the KNOWN BUG / KNOWN ISSUE
+        # comments in tests/math) and fail until those are fixed. Failures
+        # are reported but don't fail the job; remove continue-on-error once
+        # the suite passes.
+        continue-on-error: true
+        run: ctest --test-dir build -C ${{ matrix.build-type }} --output-on-failure
