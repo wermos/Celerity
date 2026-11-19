@@ -1,5 +1,4 @@
-#ifndef COLOR_HPP
-#define COLOR_HPP
+#pragma once
 
 #include <ostream>
 #include <random>
@@ -122,5 +121,3 @@ class color {
 			return x;
 		}
 };
-
-#endif // COLOR_HPP
