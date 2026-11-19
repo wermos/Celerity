@@ -58,8 +58,7 @@ static_assert(!vec3{1, 0, 0}.nearZero());
 
 // The following rely on std::sqrt / std::fabs being usable in constant
 // expressions, which libstdc++ allows as an extension but libc++ and MSVC do
-// not (that is exactly what shared/constexpr.hpp's CMATH_CONSTEXPR macro was
-// meant to paper over, but vec3.hpp doesn't use it).
+// not, so vec3::length() and friends are only constexpr in practice on GCC.
 #if defined(__GLIBCXX__) && !defined(__clang__)
 static_assert(vec3{3, 4, 0}.length() == 5);
 static_assert(eq(vec3::normalize(vec3{0, 0, 5}), 0, 0, 1));

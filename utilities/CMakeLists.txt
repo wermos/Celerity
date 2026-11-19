@@ -29,7 +29,6 @@ foreach(DIR ${INCLUDE_DIRS})
 	target_include_directories(utilities PUBLIC ${DIR})
 endforeach()
 
-target_include_directories(utilities PUBLIC ../shared)
 target_include_directories(utilities PUBLIC spdlog/include)
 
 target_link_libraries(utilities PUBLIC stb_image)
