@@ -11,12 +11,12 @@ add_subdirectory(${PROJECT_SOURCE_DIR}/utilities/libs/googletest
                  ${CMAKE_BINARY_DIR}/googletest EXCLUDE_FROM_ALL)
 
 add_executable(math_tests
-    math/vec3_test.cxx
-    math/vec3_constexpr_test.cxx
-    math/vec3_random_test.cxx
-    math/ray_test.cxx
-    math/color_test.cxx
-    math/utility_test.cxx
+    math/vec3_test.cpp
+    math/vec3_constexpr_test.cpp
+    math/vec3_random_test.cpp
+    math/ray_test.cpp
+    math/color_test.cpp
+    math/utility_test.cpp
 )
 
 target_compile_features(math_tests PRIVATE cxx_std_20)

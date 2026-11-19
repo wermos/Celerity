@@ -21,7 +21,7 @@ add_subdirectory(../utilities utilities)
 
 file(GLOB_RECURSE SOURCES
 	CONFIGURE_DEPENDS
-	src/*.cxx
+	src/*.cpp
 )
 
 # add the executable

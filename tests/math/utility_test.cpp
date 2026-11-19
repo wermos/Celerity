@@ -76,7 +76,7 @@ TEST(UtilityRandom, ConsecutiveValuesAreNotCorrelated) {
 
 TEST(UtilityRandom, RangedRandomFloatRespectsEachCallsRange) {
     // KNOWN BUG: randomFloat(min, max) holds a *static* distribution, so
-    // only the first call's [min, max] is ever used. scene.cxx calls
+    // only the first call's [min, max] is ever used. scene.cpp calls
     // randomFloat(0, 0.5) for metal fuzz; anything else that calls it
     // first changes the fuzz range.
     for (int i = 0; i < 1000; ++i) {
