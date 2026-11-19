@@ -1,0 +1,87 @@
+# Opens a pull request when stb (fetched by CMake in
+# utilities/libs/stb/CMakeLists.txt) has new commits upstream. Dependabot
+# can't track CMake FetchContent dependencies, so this does its job for stb
+# on the same quarterly schedule as .github/dependabot.yml.
+#
+# Requires: Settings -> Actions -> General -> "Allow GitHub Actions to create
+# and approve pull requests".
+
+name: Update stb
+
+on:
+  schedule:
+    # 09:00 UTC on the first day of January, April, July and October.
+    - cron: "0 9 1 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update-stb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for a newer stb commit
+        id: check
+        run: |
+          set -euo pipefail
+          file=utilities/libs/stb/CMakeLists.txt
+          current=$(sed -n 's/^set(STB_COMMIT \([0-9a-f]\{40\}\))$/\1/p' "$file")
+          latest=$(git ls-remote https://github.com/nothings/stb.git refs/heads/master | cut -f1)
+          if [ -z "$current" ] || [ -z "$latest" ]; then
+            echo "::error::Could not read the current or latest stb commit"
+            exit 1
+          fi
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "branch=stb-update/${latest:0:12}" >> "$GITHUB_OUTPUT"
+          if [ "$current" = "$latest" ]; then
+            echo "stb is up to date ($current)."
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --heads origin "stb-update/${latest:0:12}" >/dev/null; then
+            echo "A branch for $latest already exists; not opening another PR."
+            echo "update=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "update=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Update the pinned commit and hash
+        if: steps.check.outputs.update == 'true'
+        env:
+          CURRENT: ${{ steps.check.outputs.current }}
+          LATEST: ${{ steps.check.outputs.latest }}
+        run: |
+          set -euo pipefail
+          file=utilities/libs/stb/CMakeLists.txt
+          hash=$(curl -fsSL "https://github.com/nothings/stb/archive/${LATEST}.tar.gz" | sha256sum | cut -d' ' -f1)
+          sed -i "s/^set(STB_COMMIT ${CURRENT})$/set(STB_COMMIT ${LATEST})/" "$file"
+          sed -i "s/URL_HASH SHA256=[0-9a-f]\{64\}/URL_HASH SHA256=${hash}/" "$file"
+          git diff --exit-code --quiet "$file" && { echo "::error::Nothing was replaced in $file"; exit 1; }
+          git diff "$file"
+
+      - name: Open a pull request
+        if: steps.check.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.check.outputs.current }}
+          LATEST: ${{ steps.check.outputs.latest }}
+          BRANCH: ${{ steps.check.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git commit -am "Bump stb from ${CURRENT:0:7} to ${LATEST:0:7}"
+          git push origin "$BRANCH"
+          gh pr create \
+            --base "${{ github.event.repository.default_branch }}" \
+            --head "$BRANCH" \
+            --title "Bump stb from \`${CURRENT:0:7}\` to \`${LATEST:0:7}\`" \
+            --body "Updates the stb commit fetched by \`utilities/libs/stb/CMakeLists.txt\`.
+
+          Changes: https://github.com/nothings/stb/compare/${CURRENT}...${LATEST}
+
+          Opened automatically by the \`Update stb\` workflow."
