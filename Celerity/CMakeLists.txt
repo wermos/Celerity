@@ -29,7 +29,5 @@ add_executable(Celerity ${SOURCES})
 
 target_include_directories(Celerity PUBLIC include)
 
-target_include_directories(Celerity PUBLIC ../shared)
-
 target_link_libraries(Celerity PUBLIC utilities)
 target_link_libraries(Celerity PUBLIC ${CMAKE_THREAD_LIBS_INIT})
