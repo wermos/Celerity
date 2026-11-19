@@ -19,7 +19,7 @@ add_executable(math_tests
     math/utility_test.cpp
 )
 
-target_compile_features(math_tests PRIVATE cxx_std_20)
+target_compile_features(math_tests PRIVATE cxx_std_23)
 target_include_directories(math_tests PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${PROJECT_SOURCE_DIR}/Celerity/include
