@@ -37,3 +37,16 @@ The above picture was rendered on my machine, which has an i5-1135G7 processor w
 3. Run the executable.
     * The executable will be in `build/Celerity/`. The name of the executable `Celerity` (Linux) or `Celerity.exe` (Windows).
 4. After running, the program saves two images called `pic.jpg` and `pic.png` to the current working directory.
+
+## Running the Tests
+
+The math backend (`vec3`, `ray`, `color` and the helpers in `shared/utility.hpp`) has a GoogleTest suite in `tests/`. It is built by default; pass `-DCELERITY_BUILD_TESTS=OFF` to skip it.
+
+```bash
+git submodule update --init utilities/libs/googletest
+cmake -S. -Bbuild -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target math_tests
+ctest --test-dir build --output-on-failure
+```
+
+Tests whose comments start with `KNOWN BUG` or `KNOWN ISSUE` describe the correct behavior and fail until the corresponding defect is fixed.
