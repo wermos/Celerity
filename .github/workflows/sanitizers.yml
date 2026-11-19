@@ -1,0 +1,94 @@
+name: Sanitizers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to the same branch or PR cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sanitize:
+    runs-on: ubuntu-24.04
+    name: ${{ matrix.name }}
+    # The renderer currently has data races (the shared std::mt19937 and
+    # ProgressReporter::lastUpdate) and a NaN-to-int cast that these jobs
+    # report, so a failure here doesn't fail the workflow yet. Remove this
+    # once both jobs pass.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # ASan and UBSan work together; TSan needs a build of its own.
+          - { name: ASan + UBSan, sanitizers: "asan;ubsan" }
+          - { name: TSan, sanitizers: "tsan" }
+
+    env:
+      LLVM_VERSION: 23
+      # halt_on_error: stop at the first report and exit non-zero, so a
+      # report fails the step (and TSan doesn't spend minutes printing
+      # thousands of reports of the same race).
+      ASAN_OPTIONS: detect_leaks=1:detect_stack_use_after_return=1:halt_on_error=1
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Clang ${{ env.LLVM_VERSION }}
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          sudo bash llvm.sh "$LLVM_VERSION"
+          # The sanitizer runtimes look for `llvm-symbolizer` on PATH to turn
+          # addresses into file:line in their reports.
+          echo "/usr/lib/llvm-$LLVM_VERSION/bin" >> "$GITHUB_PATH"
+
+      - name: Lower ASLR entropy
+        # Ubuntu 24.04 uses more address-space randomization than older
+        # sanitizer runtimes expect, which can crash them at startup. Current
+        # LLVM copes, but this keeps the job robust and costs nothing.
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: ccache
+        uses: hendrikmuhs/ccache-action@v1.2.25
+        with:
+          key: sanitizers-clang-${{ env.LLVM_VERSION }}-${{ matrix.sanitizers }}
+          max-size: 200M
+
+      - name: Configure CMake
+        env:
+          CC: clang-${{ env.LLVM_VERSION }}
+          CXX: clang++-${{ env.LLVM_VERSION }}
+        run: |
+          cmake -S . -B build \
+                -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DCELERITY_SANITIZERS="${{ matrix.sanitizers }}" \
+                -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+                -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Run the tests
+        # Some tests fail on purpose (they describe known bugs; the Linux
+        # workflow reports those). Here only sanitizer reports count.
+        run: |
+          ctest --test-dir build --output-on-failure 2>&1 | tee ctest.log || true
+          if grep -E -q 'ERROR: (Address|Leak)Sanitizer|runtime error:|WARNING: ThreadSanitizer' ctest.log; then
+            echo "::error::The sanitizers reported problems in the tests; see the log above."
+            exit 1
+          fi
+
+      - name: Run the renderer
+        # Run even if the tests step failed, so both get checked.
+        if: ${{ !cancelled() }}
+        working-directory: build/Celerity
+        timeout-minutes: 30
+        run: ./Celerity
