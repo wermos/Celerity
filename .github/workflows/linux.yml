@@ -50,7 +50,7 @@ jobs:
           sudo bash llvm.sh ${{ matrix.compiler.version }}
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2.25
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: ubuntu-24.04-${{ matrix.compiler.cxx }}-${{ matrix.build-type }}
           max-size: 200M
