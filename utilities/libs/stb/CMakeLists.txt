@@ -13,7 +13,7 @@ project(stb_image VERSION 1.18)
 #
 # To build offline against an existing checkout, configure with
 #   -DFETCHCONTENT_SOURCE_DIR_STB=/path/to/stb
-set(STB_COMMIT 9600522de53973336fa033a289858a4354cbb04c)
+set(STB_COMMIT 21866938dc8288aec83f31bb02e655a0d3847cd7)
 
 # Use the extraction time as the timestamp of downloaded files, so that
 # changing STB_COMMIT reliably triggers a rebuild.
@@ -25,7 +25,7 @@ include(FetchContent)
 FetchContent_Declare(
     stb
     URL https://github.com/nothings/stb/archive/${STB_COMMIT}.tar.gz
-    URL_HASH SHA256=8546b1281cf61e4b5229e9eb05055d765f1b076f6ba03aab377df09a20fb613b
+    URL_HASH SHA256=53acae7521c3456309e5ca44a738819040e2c458b1a8e808d2950abbea5e146c
 )
 # stb has no CMakeLists.txt, so this only downloads and extracts it.
 FetchContent_MakeAvailable(stb)
