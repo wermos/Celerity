@@ -57,7 +57,7 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
 
       - name: ccache
-        uses: hendrikmuhs/ccache-action@v1.2.25
+        uses: hendrikmuhs/ccache-action@v1.2.28
         with:
           key: sanitizers-clang-${{ env.LLVM_VERSION }}-${{ matrix.sanitizers }}
           max-size: 200M
